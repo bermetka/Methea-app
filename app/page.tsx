@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { FREE_FEATURES, PAID_FEATURES, fromPriceLabel } from '@/lib/pricing'
 import { FREE_PROJECT_CAP } from '@/lib/entitlement'
+import { landingFaq, landingJsonLd, landingProjectPrice } from '@/lib/landing-faq'
 import CookieSettingsLink, { CookieSettingsDot } from '@/components/consent/CookieSettingsLink'
 
 export const metadata = {
@@ -12,14 +13,21 @@ export const metadata = {
 
 // Same primary CTA as /start.
 const CTA_LABEL = 'Check my research for free'
+// Straight into the guest flow (topic → research question), no sign-up first: visitors
+// and AI agents browsing for a student can try Methea before creating an account.
+const CTA_HREF = '/go/topic'
 
 export default async function LandingPage() {
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (user && !user.is_anonymous) redirect('/projects')
+  const faq = landingFaq(landingProjectPrice())
+  const jsonLd = landingJsonLd(faq, landingProjectPrice())
 
   return (
     <div style={s.root}>
+
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
 
       {/* ── Nav ── */}
       <nav style={s.nav}>
@@ -47,7 +55,7 @@ export default async function LandingPage() {
               question. You bring the thinking. Methea asks the right questions.
             </p>
             <div style={s.heroCtas}>
-              <a href="/login" style={s.primaryCta}>{CTA_LABEL}</a>
+              <a href={CTA_HREF} style={s.primaryCta}>{CTA_LABEL}</a>
               <a href="#how-it-works" style={s.secondaryCta}>See how it works</a>
             </div>
             <p style={s.heroNote}>Free to start · No credit card required</p>
@@ -228,7 +236,7 @@ export default async function LandingPage() {
       </section>
 
       {/* ── Pricing ── */}
-      <section style={s.pricing}>
+      <section id="pricing" style={s.pricing}>
         <div style={s.pricingInner}>
           <p style={s.sectionEyebrow}>Pricing</p>
           <h2 style={s.sectionHeading}>Students think in projects, not subscriptions</h2>
@@ -242,7 +250,7 @@ export default async function LandingPage() {
                   <li key={i} style={s.planItem}><span style={s.planCheck}>✓</span>{i}</li>
                 ))}
               </ul>
-              <a href="/login" style={s.planCta}>{CTA_LABEL}</a>
+              <a href={CTA_HREF} style={s.planCta}>{CTA_LABEL}</a>
             </div>
 
             <div style={{ ...s.pricingCard, ...s.pricingCardFeatured }}>
@@ -256,7 +264,7 @@ export default async function LandingPage() {
                   <li key={i} style={s.planItem}><span style={{ ...s.planCheck, color: 'var(--moss)' }}>✓</span>{i}</li>
                 ))}
               </ul>
-              <a href="/login" style={{ ...s.planCta, ...s.planCtaFeatured }}>{CTA_LABEL}</a>
+              <a href={CTA_HREF} style={{ ...s.planCta, ...s.planCtaFeatured }}>{CTA_LABEL}</a>
             </div>
           </div>
           <p style={s.pricingTalk}>
@@ -265,12 +273,28 @@ export default async function LandingPage() {
         </div>
       </section>
 
+      {/* ── FAQ (same text as the FAQPage JSON-LD above) ── */}
+      <section id="faq" style={s.faq}>
+        <div style={s.faqInner}>
+          <p style={s.sectionEyebrow}>Questions</p>
+          <h2 style={s.sectionHeading}>Before you start</h2>
+          <div style={s.faqList}>
+            {faq.map(item => (
+              <details key={item.q} style={s.faqItem}>
+                <summary style={s.faqQ}>{item.q}</summary>
+                <p style={s.faqA}>{item.a}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* ── Final CTA ── */}
       <section style={s.finalCta}>
         <div style={s.finalInner}>
           <h2 style={s.finalHeading}>Your research, methodically.</h2>
           <p style={s.finalSub}>Start with your brief. Methea handles the rest of the structure.</p>
-          <a href="/login" style={s.finalBtn}>{CTA_LABEL}</a>
+          <a href={CTA_HREF} style={s.finalBtn}>{CTA_LABEL}</a>
         </div>
       </section>
 
@@ -398,6 +422,12 @@ const s: Record<string, React.CSSProperties> = {
   pricingTalkLink: { color: 'var(--ink-blue)', fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: '2px' },
 
   // Final CTA
+  faq:        { padding: '5rem 1.5rem', background: 'var(--sheet)', borderTop: '1px solid var(--stone-soft)' },
+  faqInner:   { maxWidth: '720px', margin: '0 auto', display: 'flex', flexDirection: 'column' as const, gap: '1.5rem' },
+  faqList:    { display: 'flex', flexDirection: 'column' as const },
+  faqItem:    { borderBottom: '1px solid var(--stone-soft)', padding: '1rem 0' },
+  faqQ:       { cursor: 'pointer', fontSize: '1rem', fontWeight: 600, color: 'var(--ink)', lineHeight: 1.4 },
+  faqA:       { margin: '0.75rem 0 0', fontSize: '0.95rem', color: 'var(--graphite)', lineHeight: 1.6 },
   finalCta:   { background: 'var(--marker-lime)', padding: '5rem 1.5rem', textAlign: 'center' as const },
   finalInner: { maxWidth: '600px', margin: '0 auto', display: 'flex', flexDirection: 'column' as const, alignItems: 'center', gap: '1.25rem' },
   finalHeading:{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: 'clamp(1.75rem, 5vw, 2.75rem)', fontWeight: 400, letterSpacing: '-0.025em', color: 'var(--ink)', lineHeight: 1.15 },
