@@ -131,7 +131,7 @@ Verification:  OpenAlex + CrossRef APIs
 Transcription: Whisper API (reuse o-nion) — v1.1
 File parsing:  Mammoth.js (docx), pdf-parse (PDF)
 Export:        SVG→PNG, docx npm (Word), jsPDF (PDF)
-Payments:      Paddle (merchant-of-record — handles VAT/tax/refunds; connected). Launch = $49/project one-time; $19/mo deferred
+Payments:      Paddle (merchant-of-record — handles VAT/tax/refunds; connected). Live = $49/project one-time (6 months); monthly is a waitlist only
 Hosting:       Vercel
 ```
 
@@ -155,14 +155,20 @@ always — every AI suggestion ships with its "why." Calm under deadline (the
 user is anxious at 2am). See `/docs/methea-brandbook-v2.html` for full
 do/don't microcopy examples.
 
-## Pricing (subject to validation)
+## Pricing (live since 2026-10-30, subject to validation)
 
 ```
-Free:         1 project, framework builder, full education layer — no export
-Project:      $49 one-time — all features, 5 transcripts, valid until done
-Researcher:   $19/mo — unlimited projects + transcripts
-Institution:  $299/mo — unlimited students, supervisor dashboard
+Free:         up to 3 projects — brief upload, research-question refinement,
+              theory suggestions, framework diagram (watermarked export)
+Project:      $49 one-time per project, 6 months of full access — full framework
+              narrative with verified citations, methodology chain, interview
+              guide, transcript analysis, full export (no watermark)
+Monthly:      $15/mo — waitlist only (fake door on /start), not for sale
+Institution:  $249/student/semester — sales-led ("Talk to us"), not self-serve
 ```
+
+No Researcher plan. Feature lists: `lib/pricing.ts` (FREE_FEATURES /
+PAID_FEATURES); free cap: `FREE_PROJECT_CAP` in `lib/entitlement.ts`.
 
 $49/project is the hypothesis, not confirmed — students think in projects,
 not months, and no competitor (fastwrite, Rescrito, Blainy, Heuristica,
