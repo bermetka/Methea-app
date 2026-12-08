@@ -7,6 +7,8 @@ export const FUNNEL_EVENTS = [
   'pilot_request', 'monthly_waitlist',
   'check_view', 'check_complete', 'check_cta',
   'landing_engage',
+  // Gate 1 -> theories: clicked on, page shown (with load time), generation failed, selection saved.
+  'theories_cta', 'theories_view', 'theories_error', 'theories_saved',
 ] as const
 
 /** landing_engage steps on the sales pages: how far a visitor got before (not) clicking. */

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { saveGuestEmail } from './actions'
 
@@ -22,6 +22,14 @@ const SAVE_ERRORS: Record<string, string> = {
 
 export default function RefinedView({ projectId, before, after, changes, guest, nextHref, openSave }: Props) {
   const [sheetOpen, setSheetOpen] = useState(openSave)
+
+  // Make the theory suggestions now, while the student reads this screen, so the next
+  // page opens without waiting on Claude. Guests still without an email can't open
+  // theories, so nothing is made for them yet. keepalive: it carries on if they click on.
+  useEffect(() => {
+    if (guest || !nextHref.endsWith('/theories')) return
+    fetch(`/api/projects/${projectId}/theories-prefetch`, { method: 'POST', keepalive: true }).catch(() => {})
+  }, [projectId, guest, nextHref])
 
   return (
     <>
@@ -63,11 +71,11 @@ export default function RefinedView({ projectId, before, after, changes, guest, 
 
       <div style={s.ctaBlock}>
         {guest ? (
-          <button type="button" style={s.cta} onClick={() => setSheetOpen(true)}>
+          <button type="button" style={s.cta} onClick={() => { trackCta(projectId); setSheetOpen(true) }}>
             Save it and see theories that fit →
           </button>
         ) : (
-          <a href={nextHref} style={s.cta}>See theories that fit →</a>
+          <a href={nextHref} style={s.cta} onClick={() => trackCta(projectId)}>See theories that fit →</a>
         )}
         <p style={s.ctaNote}>Free. Next we suggest 3–5 theories for this question.</p>
         <a href={`/project/${projectId}/gate1`} style={s.editLink}>← Change my answers</a>
@@ -78,6 +86,15 @@ export default function RefinedView({ projectId, before, after, changes, guest, 
       )}
     </>
   )
+}
+
+/** Funnel: clicked on towards theories. A beacon, so it survives the navigation. */
+function trackCta(projectId: string) {
+  try {
+    navigator.sendBeacon(`/api/projects/${projectId}/theories-cta`)
+  } catch {
+    // Analytics must never block the click.
+  }
 }
 
 function SaveSheet({ projectId, question, nextHref, onClose }: { projectId: string; question: string; nextHref: string; onClose: () => void }) {

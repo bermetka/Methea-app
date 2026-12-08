@@ -6,8 +6,9 @@ import { suggestTheories } from '@/lib/prompts/theories'
 import { verifyTheory, isInReadingList } from '@/lib/openalex'
 import TheoryCards, { type TheoryCardData } from './TheoryCards'
 import type { VerificationStatus } from '@/components/ui/StatusChip'
-import type { Project, Theory, TheoryFitResult } from '@/types/database'
+import type { Project, Theory } from '@/types/database'
 import { memberOnlyRedirect } from '@/lib/guest'
+import { cacheFitResult, cachedFitResult, suggestionsKey } from '@/lib/theory-suggestions'
 
 // Claude runs while this page renders or in its server actions, which execute
 // on this route — allow up to 60s instead of the platform default.
@@ -16,6 +17,7 @@ export const maxDuration = 60
 export const metadata = { title: 'Choose your theories — Methea' }
 
 export default async function TheoriesPage({ params }: { params: { id: string } }) {
+  const startedAt = Date.now()
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
@@ -59,24 +61,24 @@ export default async function TheoriesPage({ params }: { params: { id: string } 
     (allTheories as Theory[]).map(async t => [t.id, await verifyTheory(t)] as const)
   )
 
-  const hasCachedFit = ctx?.theories?.fits !== undefined
-  let fitResult: TheoryFitResult
-  if (!isOutdated && hasCachedFit) {
-    fitResult = {
-      fits: ctx.theories!.fits!,
-      reason: ctx.theories!.fit_reason ?? '',
-      theories: ctx.theories!.suggestions ?? [],
-      suggested_custom_theories: ctx.theories!.suggested_custom_theories ?? [],
-    }
-  } else {
+  // Usually ready: the "question refined" screen generates and caches the suggestions in the
+  // background (api/projects/[id]/theories-prefetch) while the student reads it.
+  let fitResult = cachedFitResult(ctx)
+  const cached = fitResult !== null
+  let claudeMs: number | null = null
+  if (!fitResult) {
+    const t0 = Date.now()
     try {
       fitResult = await suggestTheories(ctx, allTheories as Theory[])
     } catch (err) {
       // generateJSON already retried once — this is a genuine failure (API error, or
       // Claude's reply still wasn't valid JSON). Never let it crash the page.
       console.error(`[theories] suggestTheories failed for project ${params.id}:`, err)
+      await trackEvent('theories_error', { props: { stage: 'suggest', ms: Date.now() - t0 } })
       return <GenerationError projectId={params.id} stepLabel="theory suggestions" retryHref={`/project/${params.id}/theories`} />
     }
+    claudeMs = Date.now() - t0
+    await cacheFitResult(params.id, fitResult, suggestionsKey(ctx), supabase)
   }
 
   const { fits, reason: fitReason, theories: suggestions, suggested_custom_theories: suggestedCustomTheories } = fitResult
@@ -87,6 +89,11 @@ export default async function TheoriesPage({ params }: { params: { id: string } 
 
   // Reuse the verification for both the suggested view and the browse view.
   const verifById = new Map<string, VerificationStatus>(await verifPromise)
+
+  // How long the student waited (server side), and whether the background prefetch had it ready.
+  const loadMs = Date.now() - startedAt
+  console.log(`[theories] project ${params.id} cached=${cached} claude_ms=${claudeMs ?? '-'} total_ms=${loadMs}`)
+  await trackEvent('theories_view', { props: { load_ms: loadMs, cached, fits }, once: params.id })
 
   const suggestionIds = suggestions.map(s => s.theory_id)
   const whyById   = new Map(suggestions.map(s => [s.theory_id, s.why_it_fits]))

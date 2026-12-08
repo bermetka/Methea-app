@@ -8,6 +8,7 @@ import { isCustomId, newCustomTheoryId } from '@/lib/project-theories'
 import { verifyCitation } from '@/lib/openalex'
 import type { ReadingListItem, TheorySuggestion, CustomTheory } from '@/types/database'
 import { memberOnlyRedirect } from '@/lib/guest'
+import { trackEvent } from '@/lib/funnel'
 
 function normDoi(raw: string): string {
   return raw.trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, '').replace(/^doi:/i, '').toLowerCase()
@@ -99,6 +100,11 @@ export async function saveTheorySelection(formData: FormData): Promise<string> {
     },
     supabase
   )
+
+  await trackEvent('theories_saved', {
+    props: { count: selectedIds.length, custom: selectedIds.filter(isCustomId).length },
+    once: projectId,
+  })
 
   // Return where to go instead of redirecting: the client navigates, so the next step's
   // loading screen shows immediately.
