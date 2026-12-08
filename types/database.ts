@@ -182,6 +182,7 @@ export interface ResearchContext {
     fits?: boolean                              // cached fit-check verdict, see TheoryFitResult
     fit_reason?: string                         // one-sentence reason behind `fits`
     suggested_custom_theories?: string[]        // cached bare theory NAMES offered when fits === false
+    suggestions_key?: string                     // what the cached suggestions were made for (lib/theory-suggestions.ts)
     student_list?: StudentReadingList            // the student's own reading list, checked in Gate 2
     read_marks?: string[]                        // work keys (OpenAlex id or DOI) the student marked as read
     search_terms?: string[]                      // 2–4 topic terms used to find recent works on her topic
