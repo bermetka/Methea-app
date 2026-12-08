@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { decodeVisit, encodeVisit, mergeVisit, readVisit, type Visit } from './visit'
+import { decodeVisit, encodeVisit, guestConvertParams, mergeVisit, readVisit, type Visit } from './visit'
 
 const secret = 'test-secret'
 const now = 1_800_000_000_000
@@ -76,5 +76,24 @@ describe('mergeVisit', () => {
 
   it('no cookies and no link: random variant', () => {
     expect(mergeVisit({ attribution: {} }, null).variantSource).toBe('random')
+  })
+})
+
+describe('guestConvertParams (guest → account link)', () => {
+  const secret = 'test-secret'
+  const jar = (values: Record<string, string>) => ({ get: (n: string) => (n in values ? { value: values[n] } : undefined) })
+
+  it('carries the signed source, so the link opened in a mail app still credits it', () => {
+    const params = guestConvertParams('p1', jar({
+      methea_attribution: '{"angle":"lens","utm_source":"blog","referrer":"google.com","landing_path":"/blog/x"}',
+    }), { secret })
+    expect(params.get('next')).toBe('/project/p1')
+    expect(params.get('from')).toBe('guest')
+    expect(decodeVisit(params.get('carry'), { secret })?.attribution)
+      .toEqual({ angle: 'lens', utm_source: 'blog', referrer: 'google.com', landing_path: '/blog/x' })
+  })
+
+  it('no carry when there is nothing to credit', () => {
+    expect(guestConvertParams('p1', jar({}), { secret }).has('carry')).toBe(false)
   })
 })

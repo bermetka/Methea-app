@@ -2,6 +2,7 @@
 
 import { cookies, headers } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
+import { guestConvertParams } from '@/lib/visit'
 import { GUEST_CLAIM_COOKIE, GUEST_CLAIM_TTL_SECONDS, signGuestClaim } from '@/lib/guest'
 
 export type SaveGuestResult =
@@ -41,7 +42,9 @@ export async function saveGuestEmail(projectId: string, rawEmail: string): Promi
   const origin = siteOrigin()
   // The email templates append `&token_hash=…&type=…` to this URL ({{ .RedirectTo }}).
   // They keep going right away; the link (opened whenever) confirms the account and lands on the project.
-  const convertParams = new URLSearchParams({ next: `/project/${projectId}`, from: 'guest' })
+  // The signed visit rides along, so the link opened in another browser (mail app)
+  // still credits the source the guest came from.
+  const convertParams = guestConvertParams(projectId, cookies())
   const { error } = await supabase.auth.updateUser(
     { email },
     { emailRedirectTo: `${origin}/auth/callback?${convertParams}` }
