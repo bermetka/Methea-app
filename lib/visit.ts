@@ -104,3 +104,14 @@ export function mergeVisit(fromCookies: Visit, carried: Visit | null) {
   const variantSource = fromCookies.variant ? 'cookie' : c.variant ? 'link' : 'random'
   return { visit, restored, variantSource } as const
 }
+
+/**
+ * Auth-callback params for a guest turning into an account: back to the project,
+ * plus the signed visit (minus the /check carry, which only starts a new project).
+ */
+export function guestConvertParams(projectId: string, cookies: CookieReader, opts?: { now?: number; secret?: string }) {
+  const params = new URLSearchParams({ next: `/project/${projectId}`, from: 'guest' })
+  const carry = encodeVisit({ ...readVisit(cookies), check: undefined }, opts)
+  if (carry) params.set('carry', carry)
+  return params
+}

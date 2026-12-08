@@ -1,7 +1,7 @@
 import {
   ANON_ID_COOKIE,
   ATTRIBUTION_COOKIE,
-  ATTRIBUTION_KEYS,
+  URL_ATTRIBUTION_KEYS,
   DEFAULT_ANGLE,
   INTERNAL_SOURCES,
   parseAngle,
@@ -17,12 +17,46 @@ export interface StartCookies {
   variant: PriceVariant
 }
 
+/** The sales pages + blog: attribution cookies on every request (middleware). */
+const SALES_PAGES = ['/start', '/proposal', '/go/brief', '/check']
+
+/** Signed-in app, APIs and auth plumbing: never a landing page. */
+const APP_PREFIXES = ['/api/', '/auth/', '/project/', '/projects', '/account', '/onboarding', '/guest']
+
+export function isSalesPath(path: string): boolean {
+  return SALES_PAGES.includes(path) || path === '/blog' || path.startsWith('/blog/')
+}
+
+/** Public pages a visitor can land on from outside: everything but the app itself. */
+export function isLandingPath(path: string): boolean {
+  if (isSalesPath(path)) return true
+  if (/\.[a-z0-9]+$/i.test(path)) return false // robots.txt, sitemap.xml, llms.txt…
+  return !APP_PREFIXES.some(p => path === p.replace(/\/$/, '') || path.startsWith(p))
+}
+
+/**
+ * External referrer as a bare host ("google.com"), or undefined for our own
+ * pages, missing or malformed headers. Host only: paths can carry personal data.
+ */
+export function referrerHost(referer: string | null | undefined, ownHost: string): string | undefined {
+  if (!referer) return undefined
+  try {
+    const host = new URL(referer).hostname.toLowerCase().replace(/^www\./, '')
+    const own = ownHost.toLowerCase().replace(/:\d+$/, '').replace(/^www\./, '')
+    return host && host !== own ? host.slice(0, 100) : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * The sales page's first-party cookies (Prompt 3 contract), from the URL and
  * whatever the visitor already has:
  * - anon id: kept if valid, else a new one;
  * - attribution: from ?a= and utm_* when the URL carries any, else the existing
  *   cookie (a later visit without params doesn't wipe the original source);
+ *   the visit's referrer + landing path go with a new source, or fill in a
+ *   first visit with no params (organic / referral / direct);
  * - price variant: ?p=A|B (preview/local only — ignored on production, so a
  *   shared link can't pick the price), else the existing cookie, else 50/50.
  *   With the split off (PRICE_SPLIT_ENABLED), ?p= is ignored and new visitors
@@ -30,7 +64,7 @@ export interface StartCookies {
  */
 export function startCookies(
   search: URLSearchParams,
-  existing: { anonId?: string; attribution?: string; variant?: string },
+  existing: { anonId?: string; attribution?: string; variant?: string; referrer?: string; landingPath?: string },
   {
     random = Math.random,
     newId = () => crypto.randomUUID(),
@@ -40,15 +74,17 @@ export function startCookies(
 ): StartCookies {
   const anonId = sanitizeAnonId(existing.anonId) ?? newId()
 
-  const fromUrl = search.has('a') || ATTRIBUTION_KEYS.some(k => k !== 'angle' && search.has(k))
+  const fromUrl = search.has('a') || URL_ATTRIBUTION_KEYS.some(k => k !== 'angle' && search.has(k))
   const kept = sanitizeAttribution(existing.attribution)
+  const firstVisit = Object.keys(kept).length === 0
+  const context = sanitizeAttribution({ referrer: existing.referrer, landing_path: existing.landingPath })
   // A click from our own blog or check keeps the original source (Threads, Google…);
   // only the angle follows the page they clicked from.
   const internalHop = fromUrl && !!kept.utm_source
     && (INTERNAL_SOURCES as readonly string[]).includes(search.get('utm_source') ?? '')
   const raw: Attribution = fromUrl && !internalHop
-    ? sanitizeAttribution(Object.fromEntries(ATTRIBUTION_KEYS.map(k => [k, search.get(k) ?? undefined])))
-    : kept
+    ? { ...sanitizeAttribution(Object.fromEntries(URL_ATTRIBUTION_KEYS.map(k => [k, search.get(k) ?? undefined]))), ...context }
+    : firstVisit ? context : kept
   const attribution = { ...raw, angle: parseAngle(fromUrl ? search.get('a') : raw.angle) ?? DEFAULT_ANGLE }
 
   const fromParam = allowVariantParam && splitEnabled ? parsePriceVariant(search.get('p')) : null

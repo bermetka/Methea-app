@@ -17,7 +17,10 @@ export type FunnelEvent = (typeof FUNNEL_EVENTS)[number]
 /** Random id for a not-yet-signed-up visitor; set by the sales page. */
 export const ANON_ID_COOKIE = 'methea_anon_id'
 
-/** JSON {angle, utm_source, utm_medium, utm_campaign, utm_content, utm_term}; set by the sales page. */
+/**
+ * JSON {angle, utm_*, referrer, landing_path}; set by middleware on public pages.
+ * referrer + landing_path describe the visit the source was taken from.
+ */
 export const ATTRIBUTION_COOKIE = 'methea_attribution'
 
 /** Sales-page hero angles (?a=), also the funnel's `angle`. */
@@ -32,7 +35,10 @@ export function parseAngle(value: unknown): StartAngle | null {
 /** Our own pages: a click from one of them must not overwrite where the visitor first came from. */
 export const INTERNAL_SOURCES = ['blog', 'quiz'] as const
 
-export const ATTRIBUTION_KEYS = ['angle', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'] as const
+/** Keys read from the landing URL (?a=, utm_*). */
+export const URL_ATTRIBUTION_KEYS = ['angle', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'] as const
+/** All stored keys: the URL ones plus where the visit came from (external referrer host) and landed. */
+export const ATTRIBUTION_KEYS = [...URL_ATTRIBUTION_KEYS, 'referrer', 'landing_path'] as const
 export type Attribution = Partial<Record<(typeof ATTRIBUTION_KEYS)[number], string>>
 
 export function sanitizeAnonId(value: unknown): string | null {
